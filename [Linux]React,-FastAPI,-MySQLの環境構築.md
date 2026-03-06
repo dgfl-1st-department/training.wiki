@@ -1,0 +1,227 @@
+# 開発環境構築ガイド(Linux環境)
+
+このドキュメントでは、Linux環境においてReact (Vite) と FastAPI を組み合わせた開発環境を構築する手順を説明します。
+
+## 前提条件
+
+* **作業ディレクトリ**: `~/workdir/webapp` をベースとします。
+* **OS**: Ubuntu 20.04 LTS
+* **Node.js**: `nvm` 等でインストール済み（v20以上推奨）。未インストールの場合は以下を実行してください。
+```powershell
+# 1. nvmのインストール
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
+source ~/.bashrc
+
+# 2. Node.jsのインストール
+nvm install --lts
+nvm use --lts
+```
+
+* **uv**: Python本体や仮想環境を高速で管理するツール。未インストールの場合は以下を実行してください。
+```powershell
+# uvのインストール
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source $HOME/.local/bin/env
+
+```
+---
+
+## Frontend: React (Vite) のセットアップ
+
+フロントエンドは高速なビルドツールである **Vite** を使用して構築します。
+
+### 1. プロジェクトの作成
+
+作業ディレクトリへ移動し、Reactプロジェクトを生成します。
+
+```powershell
+cd ~/workdir/webapp
+npm create vite@latest frontend -- --template react
+
+```
+
+### 2. 依存ライブラリのインストール
+
+作成したディレクトリに移動し、必要なパッケージをインストールします。
+
+```powershell
+cd frontend
+npm install axios  # API通信用ライブラリ
+npm install
+
+```
+
+### 3. 開発サーバーの起動
+
+```powershell
+npm run dev
+
+```
+
+* **確認**: ブラウザで [http://localhost:5173/](http://localhost:5173/) を開き、ViteとReactのロゴが表示されれば成功です。
+* **停止**: `Ctrl + C`
+
+---
+
+## Backend: FastAPI のセットアップ
+
+バックエンドは Python の高速フレームワーク **FastAPI** を使用します。  
+パッケージ管理には **uv** を使用し、Python 本体のインストールから仮想環境の構築までを一括で行います。
+
+### 1. プロジェクトの初期化
+
+```powershell
+cd ~/workdir/webapp
+# backendディレクトリを作成して初期化
+uv init backend --app
+cd backend
+
+```
+
+### 2. FastAPIとサーバーの追加
+
+`uv add` を使うと、ライブラリのインストールと同時に `pyproject.toml`（管理帳簿）が自動更新されます。
+
+```powershell
+uv add fastapi uvicorn
+
+```
+
+> **Note**: このコマンドを実行すると、自動的に `.venv` が作成され、適切なPythonバージョンがセットアップされます。
+
+### 3. main.py の作成
+
+`~/workdir/webapp/backend/main.py`を以下の内容にします。
+
+```python
+from fastapi import FastAPI
+
+app = FastAPI()
+
+@app.get("/")
+async def root():
+    return {"message": "Hello World with uv!"}
+
+```
+
+### 4. APIサーバーの起動
+
+uv経由で実行することで、常に正しい仮想環境のPythonが使用されます。
+
+```powershell
+uv run uvicorn main:app --reload
+
+```
+* **確認**: ブラウザで [http://127.0.0.1:8000/](http://127.0.0.1:8000) を開き、`{"message": "Hello World"}` と表示されれば成功です。
+* **APIドキュメント**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)で自動生成されたSwagger UIを確認できます。
+* **停止**: `Ctrl + C`
+
+---
+
+## Database: MySQL のセットアップ
+
+データの保存には **MySQL** を使用します。
+### 1. MySQL のインストール
+
+```bash
+sudo apt update
+sudo apt install mysql-server -y
+
+```
+
+### 2. サービスの起動と自動起動設定
+
+```bash
+sudo systemctl start mysql
+sudo systemctl enable mysql
+
+```
+
+### 3. 初期設定（セキュリティ設定）
+
+以下のコマンドを叩くと対話形式で設定が始まります。
+
+```bash
+sudo mysql_secure_installation
+
+```
+
+* **パスワード設定**: 強固なものを設定してください。
+* **不要な設定の削除**: 基本的にすべて `Y` (Yes) でOKです。
+
+> [!TIP]
+> もし `sudo mysql` でパスワードなしでログインできてしまう場合は、以下の手順でパスワード認証を有効にします。
+> #### 1. MySQLにログイン
+> まずは現在の権限（sudo）を使ってログインします。
+> ```bash
+> sudo mysql
+> ```
+> #### 2. rootパスワードの設定と認証方式の変更
+> 以下のSQLを実行します。`YOUR_PASSWORD` の部分は、`.env` ファイルに記載する予定のパスワードに置き換えてください。
+> ```sql
+> -- rootユーザーのパスワードを変更し、認証方式をパスワード(mysql_native_password)にする
+> ALTER USER 'root'@'localhost' IDENTIFIED WITH mysql_native_password BY 'YOUR_PASSWORD';
+> 
+> -- 設定を反映
+> FLUSH PRIVILEGES;
+> EXIT;
+> ```
+
+### 4. ログイン確認
+
+設定後は `sudo` なしでもパスワードを求められるようになります。
+
+```bash
+mysql -u root -p
+
+```
+
+ここで先ほど設定したパスワードを入力してログインできれば成功です。
+
+### 5. 開発用データベースの作成
+```sql
+-- ログイン（パスワードを求められます）
+mysql -u root -p
+
+-- データベース作成
+CREATE DATABASE webapp_db;
+USE webapp_db;
+CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(45) NOT NULL);
+INSERT INTO users (name) VALUES ('Test Name');
+```
+
+### 6. Backendへのライブラリ追加
+
+FastAPIからMySQLを操作するために、**uv** を使って接続用ライブラリをインストールします。
+
+```powershell
+cd ~/workdir/webapp/backend
+# SQLAlchemy(ORM)と接続用ドライバ、暗号化ライブラリを追加
+uv add sqlalchemy pymysql cryptography
+```
+
+### 7. 環境変数の設定
+プロジェクトルート（`backend/`）に `.env` ファイルを作成し、接続情報を記述します。
+`YOUR_PASSWORD` の部分は手順2で設定したパスワードに置き換えてください。
+```text
+# backend/.env
+DATABASE_URL=mysql+pymysql://root:YOUR_PASSWORD@localhost:3306/webapp_db
+```
+
+### 8. 環境変数の有効化
+Pythonで `.env` を読み込むために `python-dotenv` を使用します。
+```powershell
+uv add python-dotenv
+```
+
+**実装例 (`main.py`)**:
+```python
+import os
+from dotenv import load_dotenv
+
+# アプリ起動時に一番最初に行う
+load_dotenv()
+
+# os.getenv()で値を取得する
+db_url = os.getenv("DATABASE_URL")
+```
