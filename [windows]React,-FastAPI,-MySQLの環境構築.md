@@ -47,16 +47,15 @@ npm run dev
 
 ```
 
-* **確認**: ブラウザで [[http://localhost:5173/](http://localhost:5173/) を開き、ViteとReactのロゴが表示されれば成功です。
+* **確認**: ブラウザで [http://localhost:5173/](http://localhost:5173/) を開き、ViteとReactのロゴが表示されれば成功です。
 * **停止**: `Ctrl + C`
 
 ---
 
 ## Backend: FastAPI のセットアップ
 
-バックエンドは Python の高速フレームワーク **FastAPI** を使用します。
-
-**uv** を使うと、Pythonのインストールから仮想環境の作成までコマンド一つで完結します。
+バックエンドは Python の高速フレームワーク **FastAPI** を使用します。  
+パッケージ管理には **uv** を使用し、Python 本体のインストールから仮想環境の構築までを一括で行います。
 
 ### 1. プロジェクトの初期化
 
@@ -81,7 +80,7 @@ uv add fastapi uvicorn
 
 ### 3. main.py の作成
 
-`D:\workdir\webapp\backend\main.py`（既存の `hello.py` があれば書き換え）を以下の内容にします。
+`D:\workdir\webapp\backend\main.py`を以下の内容にします。
 
 ```python
 from fastapi import FastAPI
