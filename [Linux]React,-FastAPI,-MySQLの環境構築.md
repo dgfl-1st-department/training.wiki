@@ -201,8 +201,8 @@ uv add sqlalchemy pymysql cryptography
 ```
 
 ### 7. 環境変数の設定
-プロジェクトルート（`backend/`）に `.env` ファイルを作成し、接続情報を記述します。
-`YOUR_PASSWORD` の部分は手順2で設定したパスワードに置き換えてください。
+プロジェクトルート（`backend/`）に `.env` ファイルを作成し、接続情報を記述します。  
+`YOUR_PASSWORD` の部分は手順3で設定したパスワードに置き換えてください。
 ```text
 # backend/.env
 DATABASE_URL=mysql+pymysql://root:YOUR_PASSWORD@localhost:3306/webapp_db
