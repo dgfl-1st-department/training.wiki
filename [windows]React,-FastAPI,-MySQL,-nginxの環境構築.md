@@ -175,3 +175,26 @@ db_url = os.getenv("DATABASE_URL")
 ```
 
 ---
+
+## Web Server: nginx のインストール
+
+### 1. インストール
+
+1. [nginx公式サイト (Mainline/Stable)](https://nginx.org/en/download.html) から **nginx/Windows-x.x.x** をダウンロードします。
+2. 任意のディレクトリ（例: `D:\workdir\webapp\nginx`）に解凍します。
+
+### 2. nginxの起動
+nginxを配置したディレクトリをコマンドプロンプトで開き、以下のコマンドを実行します。
+```powershell
+start nginx
+```
+
+### 3. 動作確認
+1. ブラウザで [http://localhost](http://localhost) にアクセスします。
+2. 画面に **「Welcome to nginx!」** と表示されれば正常に動作しています。
+
+### 4. nginxの停止
+nginxを配置したディレクトリをコマンドプロンプトで開き、以下のコマンドを実行します。
+```powershell
+nginx -s stop
+```
