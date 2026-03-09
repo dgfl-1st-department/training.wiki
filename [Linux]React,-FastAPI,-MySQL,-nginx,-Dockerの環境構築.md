@@ -225,3 +225,96 @@ load_dotenv()
 # os.getenv()で値を取得する
 db_url = os.getenv("DATABASE_URL")
 ```
+
+---
+
+## Web Server: nginx のインストール
+
+### 1. インストール
+
+ターミナルで以下のコマンドを実行します。
+```bash
+sudo apt update
+sudo apt install nginx -y
+```
+
+### 2. nginxの起動
+```bash
+sudo systemctl start nginx
+
+# OS起動時の自動起動も有効にする場合
+sudo systemctl enable nginx
+```
+
+### 3. 動作確認
+1. ブラウザで [http://localhost](http://localhost) にアクセスします。
+2. 画面に **「Welcome to nginx!」** と表示されれば正常に動作しています。
+
+### 4. nginxの停止
+```bash
+sudo systemctl stop nginx
+
+```
+
+---
+
+## Docker のインストール
+### 1. 古いバージョンの削除
+
+もし以前に古いDockerがインストールされている場合は、競合を避けるためにまず削除します（初めての場合は飛ばしてもOK）
+
+```bash
+sudo apt-get remove docker docker-engine docker.io containerd runc
+
+```
+
+### 2. インストール前の準備
+
+リポジトリを安全に追加するために必要なパッケージをインストールします。
+
+```bash
+sudo apt-get update
+sudo apt-get install \
+    ca-certificates \
+    curl \
+    gnupg \
+    lsb-release
+
+```
+
+### 3. Docker公式のGPGキーとリポジトリの追加
+
+Dockerの公式リポジトリをシステムに登録します。
+
+```bash
+# GPGキーの追加
+sudo mkdir -p /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+
+# リポジトリの設定
+echo \
+  "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu \
+  $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+```
+
+### 4. Docker Engineのインストール
+
+リポジトリを更新し、最新版をインストールします。
+
+```bash
+sudo apt-get update
+sudo apt-get install docker-ce docker-ce-cli containerd.io docker-compose-plugin
+
+```
+
+### 5. 動作確認
+
+インストールが成功したか、Hello Worldコンテナを動かして確認します。
+
+```bash
+sudo docker run hello-world
+
+```
+
+「Hello from Docker!」というメッセージが表示されれば成功です！
