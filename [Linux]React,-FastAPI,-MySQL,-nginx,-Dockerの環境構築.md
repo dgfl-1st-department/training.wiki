@@ -371,5 +371,197 @@ sudo apt-get install docker-ce docker-ce-cli containerd.io docker-compose-plugin
 sudo docker run hello-world
 
 ```
+---
 
-「Hello from Docker!」というメッセージが表示されれば成功です！
+## Dockerコンテナ化
+### 1. ディレクトリ構成
+
+プロジェクトのルート（`webapp/`）を以下の構成にします。  
+新規追加のファイルについては手順2以降に内容を記載します。
+
+```text
+webapp/
+├── docker-compose.yml
+├── .env                          <-- backend/.envをwebapp配下に移動
+├── backend/
+│   ├── Dockerfile                <-- 新規追加
+│   ├── main.py
+│   └── pyproject.toml / requirements.txt
+├── frontend/
+│   ├── Dockerfile                <-- 新規追加
+│   └── (Reactファイル一式)
+├── db/
+│   └── init/
+│       └── 01_create_tables.sql  <-- 新規追加
+└── nginx/
+    └── default.conf              <-- 新規追加
+
+```
+
+---
+
+### 2. 各サービスの Dockerfile 作成
+コンテナの基盤となるOSやミドルウェア、アプリの実行環境を構築するための手順書（Dockerfile）を作成します。  
+
+#### **Backend (FastAPI)**
+```dockerfile
+# Pythonとuvがインストール済みの公式イメージを使用
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+
+# 作業ディレクトリの設定
+WORKDIR /app
+
+# 依存関係のコピーとインストール（キャッシュを活かすため先に実行）
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen
+
+# ソースコードのコピー
+COPY . .
+
+# ポートの開放
+EXPOSE 8000
+
+# サーバーの起動（--host 0.0.0.0 が必須）
+CMD ["uv", "run", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+```
+
+#### **Frontend (Vite/React)**
+
+```dockerfile
+FROM node:20-slim
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install
+
+COPY . .
+
+EXPOSE 5173
+
+CMD ["npm", "run", "dev", "--", "--host"]
+
+```
+---
+
+### 3. MySQL 初期化用クエリファイル作成(01_create_tables.sql)
+
+MySQL起動後に実行する初期化用クエリファイルを作成します。  
+このファイルに記載されたクエリは初回起動時にのみ実行され、2回目以降の起動では実行されません。
+
+```MySQL
+CREATE DATABASE IF NOT EXISTS webapp_db;
+USE webapp_db;
+CREATE TABLE users (id INT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(45) NOT NULL);
+INSERT INTO users (name) VALUES ('Test Name');
+```
+---
+
+### 4. Nginx 設定ファイルの作成 (nginx/default.conf)
+ブラウザからのリクエストを、frontend, backendの各コンテナへ正しく振り分けるために設定ファイル（nginx/default.conf）を作成します。
+```nginx
+server {
+    listen 80;
+
+    location / {
+        proxy_pass http://frontend:5173;
+    }
+
+    location /api/ {
+        proxy_pass http://backend:8000/api/;
+    }
+}
+
+```
+
+---
+
+### 5. Docker Compose の作成 (docker-compose.yml)
+複数のコンテナの構成や連携設定をまとめて定義・管理するファイル（docker-compose.yml）を作成します。
+
+```yaml
+services:
+  backend:
+    build: ./backend
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy  # DBが「準備完了」になるまで待つ
+
+  frontend:
+    build: ./frontend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+  db:
+    image: mysql:8.0
+    container_name: mysql_db
+    restart: always
+    environment:
+      - MYSQL_DATABASE=webapp_db
+      - MYSQL_ROOT_PASSWORD=${DB_PASSWORD}
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_PASSWORD}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  nginx:
+    image: nginx:latest
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+      - frontend
+
+volumes:
+  mysql_data:
+```
+
+---
+
+### 6. 起動と停止
+以下のコマンドで一括起動、一括停止します。
+
+#### 起動
+```bash
+# ビルドしてバックグラウンド起動
+sudo docker compose up -d --build
+
+```
+> 初回や設定変更時は `--build` が必要ですが、2回目以降でプログラムの変更がない場合は `sudo docker compose up -d` だけで素早く起動できます。
+
+
+#### **動作確認用URL**
+
+* **アプリ全体**: [http://localhost](https://www.google.com/search?q=http://localhost)
+* **ドキュメント**: [http://localhost/docs](https://www.google.com/search?q=http://localhost/docs)
+
+#### 停止
+
+```bash
+# コンテナを停止・削除
+sudo docker compose down
+
+```
+> データベースのデータ自体を完全にリセットしたい時のみ、`sudo docker compose down -v`（ボリューム削除オプション）を使用します。
+
+---
