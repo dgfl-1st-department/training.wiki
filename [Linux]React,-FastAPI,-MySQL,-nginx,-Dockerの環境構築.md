@@ -246,11 +246,66 @@ sudo systemctl start nginx
 sudo systemctl enable nginx
 ```
 
-### 3. 動作確認
-1. ブラウザで [http://localhost](http://localhost) にアクセスします。
-2. 画面に **「Welcome to nginx!」** と表示されれば正常に動作しています。
+### 3. リバースプロキシの設定
 
-### 4. nginxの停止
+LinuxのNginxは、設定ファイルを `/etc/nginx/sites-available/` で管理するのが一般的です。
+
+```bash
+# 新しい設定ファイルを作成
+sudo vi /etc/nginx/sites-available/webapp.conf
+
+```
+
+**設定内容:**
+
+```nginx
+server {
+    listen 80;
+    server_name localhost;
+
+    # フロントエンド (Vite)
+    location / {
+        proxy_pass http://127.0.0.1:5173;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+    }
+
+    # バックエンド (FastAPI)
+    location /api {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+}
+
+```
+
+### 4. 設定の有効化と再起動
+
+作成したファイルを有効な設定としてリンクし、Nginxをリフレッシュします。
+
+```bash
+# デフォルトの設定を無効化（必要に応じて）
+sudo rm /etc/nginx/sites-enabled/default
+
+# 作成した設定を有効化
+sudo ln -s /etc/nginx/sites-available/webapp.conf /etc/nginx/sites-enabled/
+
+# 構文チェック
+sudo nginx -t
+
+# 再起動して反映
+sudo systemctl restart nginx
+
+```
+
+### 5. 動作確認
+* **前提**: React(frontend)サーバー, FastAPI(backend)サーバーが起動している状態
+* **確認**: ブラウザで [http://localhost](http://localhost) を開き、ViteとReactのロゴが表示されれば成功です。
+
+### 6. nginxの停止
 ```bash
 sudo systemctl stop nginx
 
