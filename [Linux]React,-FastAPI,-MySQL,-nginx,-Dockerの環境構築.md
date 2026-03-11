@@ -12,7 +12,10 @@
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
 source ~/.bashrc
 
-# 2. Node.jsのインストール
+# 2. 再起動
+一度Ubuntuの画面を閉じ、再度開く。
+
+# 3. Node.jsのインストール
 nvm install --lts
 nvm use --lts
 ```
@@ -37,8 +40,9 @@ source $HOME/.local/bin/env
 ```powershell
 cd ~/workdir/webapp
 npm create vite@latest frontend -- --template react
-
 ```
+* `◇  Use Vite 8 beta (Experimental)?:` **No**を選択
+* `◇  Install with npm and start now?:` **No**を選択
 
 ### 2. 依存ライブラリのインストール
 
@@ -112,7 +116,7 @@ uv経由で実行することで、常に正しい仮想環境のPythonが使用
 uv run uvicorn main:app --reload
 
 ```
-* **確認**: ブラウザで [http://127.0.0.1:8000/](http://127.0.0.1:8000) を開き、`{"message": "Hello World"}` と表示されれば成功です。
+* **確認**: ブラウザで [http://127.0.0.1:8000/](http://127.0.0.1:8000) を開き、`{"message":"Hello World with uv!"}` と表示されれば成功です。
 * **APIドキュメント**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)で自動生成されたSwagger UIを確認できます。
 * **停止**: `Ctrl + C`
 
@@ -205,7 +209,8 @@ uv add sqlalchemy pymysql cryptography
 `YOUR_PASSWORD` の部分は手順3で設定したパスワードに置き換えてください。
 ```text
 # backend/.env
-DATABASE_URL=mysql+pymysql://root:YOUR_PASSWORD@localhost:3306/webapp_db
+DB_PASSWORD=YOUR_PASSWORD
+DATABASE_URL=mysql+pymysql://root:${DB_PASSWORD}@localhost:3306/webapp_db
 ```
 
 ### 8. 環境変数の有効化
@@ -287,7 +292,7 @@ server {
 作成したファイルを有効な設定としてリンクし、Nginxをリフレッシュします。
 
 ```bash
-# デフォルトの設定を無効化（必要に応じて）
+# デフォルトの設定を無効化
 sudo rm /etc/nginx/sites-enabled/default
 
 # 作成した設定を有効化
@@ -365,7 +370,8 @@ sudo apt-get install docker-ce docker-ce-cli containerd.io docker-compose-plugin
 
 ### 5. 動作確認
 
-インストールが成功したか、Hello Worldコンテナを動かして確認します。
+インストールが成功したか、Hello Worldコンテナを動かして確認します。  
+「Hello from Docker!」が表示されれば成功です。
 
 ```bash
 sudo docker run hello-world
@@ -471,13 +477,30 @@ server {
     location /api/ {
         proxy_pass http://backend:8000/api/;
     }
+
+    location /docs {
+        proxy_pass http://backend:8000/docs;
+    }
+
+    location /openapi.json {
+        proxy_pass http://backend:8000/openapi.json;
+    }
 }
 
 ```
 
----
+### 5.vite.config.js の設定 (vite.config.js)
+Docker環境（Nginx経由）でフロントエンドを表示させるために、ホスト名の許可設定を追加します。
+```vite.config.js
+export default defineConfig({
+  plugins: [react()],
+  server: {                      #追加
+    allowedHosts: ['frontend'],  #追加
+  },                             #追加
+})
+```
 
-### 5. Docker Compose の作成 (docker-compose.yml)
+### 6. Docker Compose の作成 (docker-compose.yml)
 複数のコンテナの構成や連携設定をまとめて定義・管理するファイル（docker-compose.yml）を作成します。
 
 ```yaml
@@ -538,7 +561,7 @@ volumes:
 
 ---
 
-### 6. 起動と停止
+### 7. 起動と停止
 以下のコマンドで一括起動、一括停止します。
 
 #### 起動
@@ -552,8 +575,8 @@ sudo docker compose up -d --build
 
 #### **動作確認用URL**
 
-* **アプリ全体**: [http://localhost](https://www.google.com/search?q=http://localhost)
-* **ドキュメント**: [http://localhost/docs](https://www.google.com/search?q=http://localhost/docs)
+* **アプリ全体**: [http://localhost](http://localhost)
+* **ドキュメント**: [http://localhost/docs](http://localhost/docs)
 
 #### 停止
 
